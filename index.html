@@ -3,124 +3,209 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0f1420">
+  <meta name="theme-color" content="#111314">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600..800;1,9..144,400&family=Unbounded:wght@600..800&family=Space+Mono:wght@700&family=Sora:wght@500..700&family=Figtree:wght@400..700&display=swap">
   <title>ISL Sign Language Recognition</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%A4%9F%3C/text%3E%3C/svg%3E">
   <style>
+/* Colour palette: No. 255 from Sanzo Wada, "A Dictionary of Colour Combinations" (Black, Calamine Blue, Pyrite Yellow).
+   Hex values from github.com/mattdesl/dictionary-of-colour-combinations (MIT). */
+:root { --ink:#111314; --text:#78cdd0; --accent:#cab356; --accent-ink:#111314; --good:#78cdd0; }
 :root {
-  --bg: #0f1420;
-  --card: #182033;
-  --line: #26314d;
-  --text: #e8ecf5;
-  --muted: #8d98b3;
-  --accent: #4da3ff;
-  --good: #34d27b;
-  --warn: #ffb020;
-  --bad: #ff6b6b;
+  --panel:color-mix(in srgb, var(--text) 7%, var(--ink)); --panel-2:color-mix(in srgb, var(--text) 13%, var(--ink));
+  --line:color-mix(in srgb, var(--text) 22%, var(--ink)); --muted:color-mix(in srgb, var(--text) 68%, var(--ink));
+  --glass:color-mix(in srgb, var(--ink) 70%, transparent); --stage:color-mix(in srgb, var(--ink) 50%, black);
+  --skel:color-mix(in srgb, var(--text) 88%, var(--ink)); --bad:#ff8a8a;
+  --display: "Fraunces", Georgia, "Times New Roman", serif;            /* title */
+  --big: "Unbounded", "Trebuchet MS", system-ui, sans-serif;           /* recognised letter */
+  --mono: "Space Mono", "Courier New", ui-monospace, monospace;         /* the sentence you spell */
+  --ui: "Sora", "Trebuchet MS", system-ui, sans-serif;                  /* buttons */
+  --body: "Figtree", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --ease: cubic-bezier(.2,.8,.2,1);
 }
-* { box-sizing: border-box; }
-html, body { margin: 0; background: var(--bg); color: var(--text);
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; background: var(--ink); color: var(--text); font-family: var(--body); }
 body { min-height: 100dvh; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+[hidden] { display: none !important; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: 12px; }
 
-.app { max-width: 720px; margin: 0 auto; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
-header h1 { margin: 0; font-size: 1.5rem; }
-.sub { margin: 4px 0 0; color: var(--muted); font-size: .9rem; }
+.app { max-width: 1080px; margin: 0 auto; padding: 18px 16px 28px; display: flex; flex-direction: column; gap: 18px; }
+.top { display: flex; align-items: center; gap: 14px; }
+.mark { flex: none; width: 46px; height: 46px; }
+.top h1 { margin: 0; font: 800 1.7rem/1.1 var(--display); letter-spacing: -.01em; }
+.sub { margin: 4px 0 0; color: var(--muted); font: italic 400 1rem/1.4 var(--display); }
 
-.stage { position: relative; background: #000; border-radius: 16px; overflow: hidden;
-  border: 1px solid var(--line); aspect-ratio: 4 / 3; }
-#view { width: 100%; height: 100%; display: block; object-fit: contain; background: #05070c; }
-.placeholder { position: absolute; inset: 0; display: grid; place-content: center; text-align: center;
-  padding: 24px; color: var(--muted); background: radial-gradient(circle at 50% 30%, #17203a, #080b14); }
-.placeholder .emoji { font-size: 3rem; margin-bottom: 8px; }
-.placeholder p { margin: 0; line-height: 1.5; font-size: .95rem; }
+.layout { display: grid; gap: 18px; }
+.col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+@media (min-width: 900px) {
+  .layout { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 26px; align-items: start; }
+  .col:first-child { position: sticky; top: 16px; }
+}
+
+/* camera */
+.stage { position: relative; background: var(--stage); border-radius: 28px; overflow: hidden; width: 100%;
+  aspect-ratio: 4 / 3; max-height: 66dvh; border: 2px solid var(--line);
+  transition: border-color .25s var(--ease), box-shadow .25s var(--ease); }
+.stage[data-state="letter"] { border-color: var(--good); box-shadow: 0 0 0 5px color-mix(in srgb, var(--good) 22%, transparent); }
+#view { width: 100%; height: 100%; display: block; object-fit: contain; }
+.placeholder { position: absolute; inset: 0; z-index: 3; display: grid; place-content: center; justify-items: center; text-align: center;
+  gap: 14px; padding: 28px; background: var(--panel); color: var(--muted); }
+.placeholder .emoji { font-size: 2.6rem; width: 84px; height: 84px; display: grid; place-content: center; border-radius: 50%;
+  background: var(--panel-2); border: 2px solid var(--line); }
+.placeholder p { margin: 0; line-height: 1.55; font-size: 1rem; max-width: 30ch; }
 .placeholder b { color: var(--text); }
-.chips { position: absolute; top: 10px; right: 10px; display: flex; gap: 6px; }
-.chip { background: rgba(0,0,0,.6); border: 1px solid rgba(255,255,255,.15); color: #fff;
-  font-size: .75rem; padding: 4px 9px; border-radius: 999px; backdrop-filter: blur(4px); }
+.chips { position: absolute; z-index: 2; top: 12px; right: 12px; display: flex; gap: 6px; }
+.chip { background: var(--glass); border: 1px solid rgba(255,255,255,.16); color: #fff; font-size: .78rem; font-weight: 600;
+  padding: 5px 11px; border-radius: 999px; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); transition: color .2s, border-color .2s; }
 .chip.on { border-color: var(--good); color: var(--good); }
 
-.result { display: flex; gap: 16px; align-items: center; background: var(--card);
-  border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; }
-.letter { flex: none; width: 96px; height: 96px; border-radius: 16px; background: #0b1020;
-  border: 2px solid var(--line); display: grid; place-content: center; font-size: 3.6rem; font-weight: 800; }
-.letter.smallText { font-size: 1.1rem; font-weight: 600; text-align: center; padding: 6px; color: var(--muted); }
-.letter.ok { border-color: var(--good); color: var(--good); }
-.letter.low { border-color: var(--warn); color: var(--warn); }
+/* the recognised letter sits on the picture */
+.result { position: absolute; z-index: 2; left: 12px; right: 12px; bottom: 12px; display: flex; align-items: center; gap: 14px;
+  padding: 10px 14px 10px 10px; border-radius: 22px; background: var(--glass); border: 1px solid rgba(255,255,255,.14); color: #fff;
+  backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
+.letter { flex: none; width: 76px; height: 76px; border-radius: 18px; background: rgba(0,0,0,.38); border: 2px solid var(--line);
+  display: grid; place-content: center; font: 700 2.5rem/1 var(--big); color: #cfd4e4;
+  transition: color .2s, border-color .2s, background .2s; }
+.letter.ok { color: var(--good); border-color: var(--good); background: color-mix(in srgb, var(--good) 14%, transparent); }
+.letter.pop { animation: pop .34s var(--ease); }
+@keyframes pop { 0% { transform: scale(.72); } 60% { transform: scale(1.08); } 100% { transform: scale(1); } }
 .meta { flex: 1; min-width: 0; }
-.label { font-size: .85rem; color: var(--muted); margin-bottom: 8px; }
-.bar { height: 12px; background: #0b1020; border-radius: 999px; overflow: hidden; border: 1px solid var(--line); }
-.fill { height: 100%; width: 0%; background: var(--warn); transition: width .12s linear, background .12s; }
+.label { font-size: .85rem; font-weight: 600; margin-bottom: 8px; color: #fff; }
+.bar { height: 7px; background: rgba(255,255,255,.12); border-radius: 999px; overflow: hidden; }
+.fill { height: 100%; width: 0%; background: var(--muted); border-radius: 999px; transition: width .18s var(--ease), background .2s; }
 .fill.ok { background: var(--good); }
-.conf { margin-top: 6px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.top3 { margin-top: 4px; font-size: .78rem; color: var(--muted); font-variant-numeric: tabular-nums; min-height: 1.1em; }
+.conf { margin-top: 6px; font-size: .85rem; font-weight: 600; font-variant-numeric: tabular-nums; color: #cfd4e4; min-height: 1.2em; }
+.top3 { margin-top: 2px; font-size: .8rem; color: #cfd4e4; min-height: 1.1em; }
+.top3:empty { display: none; }
 
+/* buttons */
+button { font: 600 .95rem/1 var(--ui); color: var(--text); background: var(--panel-2); border: 1px solid var(--line);
+  border-radius: 16px; padding: 0 16px; min-height: 52px; cursor: pointer; flex: 1;
+  transition: transform .12s var(--ease), background .2s, border-color .2s, opacity .2s; }
+button:hover:not(:disabled) { border-color: color-mix(in srgb, var(--muted) 55%, var(--line)); }
+button:active:not(:disabled) { transform: scale(.97); }
+button:disabled { opacity: .4; cursor: not-allowed; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+button.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 84%, white); border-color: color-mix(in srgb, var(--accent) 84%, white); }
+button.stop { background: color-mix(in srgb, var(--bad) 14%, var(--panel)); border-color: color-mix(in srgb, var(--bad) 60%, transparent); color: var(--bad); }
 .controls { display: flex; gap: 10px; }
-button { flex: 1; padding: 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--card);
-  color: var(--text); font-size: 1rem; font-weight: 600; cursor: pointer; }
-button.primary { background: var(--accent); border-color: var(--accent); color: #04101f; }
-button.stop { background: var(--bad); border-color: var(--bad); color: #fff; }
-button:disabled { opacity: .45; cursor: not-allowed; }
-
-.status { margin: 0; min-height: 1.3em; text-align: center; font-size: .85rem; color: var(--muted); }
+.status { margin: 0; min-height: 1.4em; font-size: .9rem; color: var(--muted); text-align: center; transition: color .2s; }
 .status.err { color: var(--bad); }
-footer { text-align: center; color: var(--muted); font-size: .78rem; line-height: 1.5; padding-bottom: 8px; }
+
+/* words */
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 24px; padding: 16px; }
+.speech { display: flex; flex-direction: column; gap: 12px; }
+.wordsbox { position: relative; background: var(--ink); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; }
+.hold { position: absolute; left: 0; right: 0; top: 0; height: 4px; background: transparent; }
+.hold div { height: 100%; width: 0%; background: var(--accent); transition: width .09s linear; }
+.words { min-height: 5.2rem; padding: 18px 16px 14px; font: 700 1.8rem/1.3 var(--mono); letter-spacing: .08em; word-break: break-word; }
+.words.empty { font: 400 1rem/1.5 var(--body); letter-spacing: 0; color: var(--muted); }
+.words:not(.empty)::after { content: ""; display: inline-block; width: 3px; height: .95em; margin-left: 5px; vertical-align: -.1em;
+  background: var(--accent); border-radius: 2px; animation: blink 1.05s steps(2, start) infinite; }
+@keyframes blink { to { visibility: hidden; } }
+.words.bump { animation: bump .22s var(--ease); }
+@keyframes bump { from { transform: scale(1.025); } to { transform: scale(1); } }
+.row { display: flex; gap: 8px; }
+.row button { min-height: 46px; font-size: .95rem; }
+.speech .speak { min-height: 56px; font-size: 1.05rem; }
+.speech label { display: flex; gap: 10px; align-items: center; color: var(--muted); font-size: .9rem; cursor: pointer; }
+.speech input { width: 20px; height: 20px; accent-color: var(--accent); flex: none; }
+
+/* teach */
+.teach summary { cursor: pointer; font-weight: 700; font-size: 1.02rem; list-style: none; display: flex; justify-content: space-between; align-items: center; min-height: 28px; }
+.teach summary::-webkit-details-marker { display: none; }
+.teach summary::after { content: ""; width: 9px; height: 9px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted);
+  transform: rotate(45deg) translateY(-2px); transition: transform .25s var(--ease); }
+.teach[open] summary::after { transform: rotate(-135deg) translate(-2px, -1px); }
+.teach p { color: var(--muted); font-size: .9rem; line-height: 1.55; margin: 12px 0 0; }
+.teach p b { color: var(--text); }
+.teach .row { margin-top: 12px; }
+.teach select { flex: 1; min-width: 0; padding: 0 12px; min-height: 46px; border-radius: 14px; background: var(--ink); color: var(--text);
+  border: 1px solid var(--line); font: 600 .95rem var(--ui); }
+.teach button { min-height: 46px; font-size: .92rem; }
+#teachInfo { color: var(--text); font-weight: 600; }
+
+footer { text-align: center; color: var(--muted); font-size: .82rem; line-height: 1.55; }
 footer p { margin: 2px 0; }
-footer .by { color: var(--text); margin-top: 6px; }
+footer .by { color: var(--text); font-weight: 600; margin-top: 8px; }
 
 /* the real camera element stays out of sight; its frames are drawn onto the canvas */
 #cam { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 
 @media (max-width: 420px) {
-  .letter { width: 80px; height: 80px; font-size: 3rem; }
-  .result { gap: 12px; padding: 12px; }
+  .top h1 { font-size: 1.35rem; }
+  .letter { width: 66px; height: 66px; font-size: 2.2rem; }
+  .words { font-size: 1.5rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
 }
 
-[hidden] { display: none !important; }
-
-.teach { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px 16px; }
-.teach summary { cursor: pointer; font-weight: 600; }
-.teach p { color: var(--muted); font-size: .85rem; line-height: 1.5; }
-.teach .row { display: flex; gap: 8px; margin-top: 8px; }
-.teach select { flex: 1; padding: 12px; border-radius: 12px; background: #0b1020; color: var(--text); border: 1px solid var(--line); font-size: 1rem; }
-.teach button { padding: 11px; font-size: .9rem; }
+.top > div { flex: 1; min-width: 0; }
 </style>
 </head>
 <body>
   <main class="app">
-    <header>
-      <h1>ISL Recognition</h1>
-      <p class="sub">Indian Sign Language alphabet (A–Z) &middot; real-time, in your browser</p>
+    <header class="top">
+      <svg class="mark" viewBox="0 0 48 48" aria-hidden="true">
+        <rect width="48" height="48" rx="14" style="fill:var(--panel-2)"/>
+        <g style="fill:var(--accent)"><rect x="9.5" y="17" width="5" height="17" rx="2.5"/><rect x="16.5" y="11" width="5" height="23" rx="2.5"/><rect x="23.5" y="8" width="5" height="26" rx="2.5"/><rect x="30.5" y="12" width="5" height="22" rx="2.5"/></g>
+        <path d="M9.5 31c0 7 5 10 11 10h4c6 0 10-4 12-9l1-6c.4-2-2.4-3-3.6-1.3L31 29" fill="none" style="stroke:var(--text)" stroke-width="3" stroke-linecap="round"/>
+      </svg>
+      <div>
+        <h1>ISL Recognition</h1>
+        <p class="sub">Sign a letter from A to Z and watch it appear.</p>
+      </div>
     </header>
 
-    <section class="stage" id="stage">
-      <canvas id="view" width="640" height="480"></canvas>
-      <div class="placeholder" id="placeholder">
-        <div class="emoji">🤟</div>
-        <p>Tap <b>Start camera</b>, then show an ISL alphabet sign.<br>Use one or both hands, with your palm facing the camera.</p>
-      </div>
-      <div class="chips" id="chips" hidden>
-        <span class="chip" id="handsChip">No hand</span>
-        <span class="chip" id="fpsChip">0 FPS</span>
-      </div>
-    </section>
+    <div class="layout">
+      <div class="col">
+        <section class="stage" id="stage" data-state="nohand">
+          <canvas id="view" width="640" height="480"></canvas>
+          <div class="placeholder" id="placeholder">
+            <div class="emoji">🤟</div>
+            <p>Tap <b>Start camera</b>, then show an ISL sign. Use one or both hands, palm toward the camera.</p>
+          </div>
+          <div class="chips" id="chips" hidden>
+            <span class="chip" id="handsChip">No hand</span>
+            <span class="chip" id="fpsChip">0 FPS</span>
+          </div>
+          <section class="result" id="result" aria-live="polite">
+            <div class="letter" id="letter">–</div>
+            <div class="meta">
+              <div class="label" id="label">Waiting for camera</div>
+              <div class="bar"><div class="fill" id="fill"></div></div>
+              <div class="conf" id="conf"></div>
+              <div class="top3" id="top3"></div>
+            </div>
+          </section>
+        </section>
 
-    <section class="result" id="result">
-      <div class="letter" id="letter">–</div>
-      <div class="meta">
-        <div class="label" id="label">Waiting for camera</div>
-        <div class="bar"><div class="fill" id="fill"></div></div>
-        <div class="conf" id="conf">0%</div>
-        <div class="top3" id="top3"></div>
+        <div class="controls">
+          <button id="startBtn" class="primary">Start camera</button>
+          <button id="flipBtn" disabled>Switch camera</button>
+        </div>
+        <p class="status" id="status">Loading model…</p>
       </div>
-    </section>
 
-    <div class="controls">
-      <button id="startBtn" class="primary">Start camera</button>
-      <button id="flipBtn" disabled>Switch camera</button>
-    </div>
+      <div class="col">
+        <section class="speech panel" id="speech">
+          <div class="wordsbox">
+            <div class="hold" aria-hidden="true"><div id="holdFill"></div></div>
+            <div class="words empty" id="words" aria-live="polite">Hold a sign for one second to add it here.</div>
+          </div>
+          <div class="row">
+            <button id="spaceBtn">Space</button>
+            <button id="delBtn">Delete</button>
+            <button id="clrBtn">Clear</button>
+          </div>
+          <button id="speakBtn" class="primary speak">Speak</button>
+          <label><input type="checkbox" id="autoAdd" checked> Add letters automatically when I hold a sign</label>
+        </section>
 
-    <details class="teach">
+        <details class="teach panel">
       <summary>Teach my hands (more accurate)</summary>
       <p>Start the camera, pick a letter, tap <b>Record</b> and hold the sign. Move it slightly closer, farther and tilted while it records. Also record a few random poses as <b>Not a sign</b>. Samples stay on this phone.</p>
       <div class="row"><select id="teachSel" aria-label="Letter to teach"></select><button id="recBtn" disabled>Record</button></div>
@@ -128,12 +213,12 @@ footer .by { color: var(--text); margin-top: 6px; }
       <div class="row"><button id="clearOne">Clear this one</button><button id="saveBtn">Backup</button><button id="loadBtn">Restore</button></div>
       <input type="file" id="loadFile" accept=".json,application/json" hidden>
     </details>
-
-    <p class="status" id="status">Loading model…</p>
+      </div>
+    </div>
 
     <footer>
-      <p>Hand tracking: MediaPipe &middot; Classifier: 3 neural networks (255 features) + your own samples</p>
-      <p>Everything runs on your device — no video is uploaded.</p>
+      <p>Hand tracking: MediaPipe. Classifier: 3 neural networks (255 features) plus your own samples.</p>
+      <p>Everything runs on your device. No video is uploaded. Speech uses your browser’s built-in voice.</p>
       <p class="by">CS Project by Ayush Jain</p>
     </footer>
   </main>
@@ -293,6 +378,7 @@ const video = $("cam"), canvas = $("view"), ctx = canvas.getContext("2d");
 const startBtn = $("startBtn"), flipBtn = $("flipBtn"), statusEl = $("status");
 const placeholder = $("placeholder"), chips = $("chips");
 const handsChip = $("handsChip"), fpsChip = $("fpsChip");
+const stageEl = $("stage");
 const letterEl = $("letter"), labelEl = $("label"), fillEl = $("fill"), confEl = $("conf"), top3El = $("top3");
 
 const CONNECTIONS = [
@@ -328,8 +414,9 @@ async function init() {
       baseOptions: { modelAssetPath: "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task", delegate },
       runningMode: "VIDEO",
       numHands: 2,
-      minHandDetectionConfidence: 0.45,
-      minTrackingConfidence: 0.45,
+      minHandDetectionConfidence: 0.35,
+      minHandPresenceConfidence: 0.35,
+      minTrackingConfidence: 0.35,
     });
     try { landmarker = await make("GPU"); } catch { landmarker = await make("CPU"); }
 
@@ -349,7 +436,7 @@ async function startCamera() {
   }
   try {
     stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode, width: { ideal: 640 }, height: { ideal: 480 } },
+      video: { facingMode, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } },
       audio: false,
     });
   } catch (err) {
@@ -372,6 +459,22 @@ function stopCamera() {
 }
 
 // ── Per-frame loop (mirrors the main loop of app.py) ──────────
+const MAX_SIDE = 960;
+const detCanvas = document.createElement("canvas"), detCtx = detCanvas.getContext("2d");
+
+// Region handed to the hand finder: the whole frame when it is tall, a centred square when it is wide.
+function detectionBox(w, h) {
+  if (w > h * 1.05) return { x: Math.round((w - h) / 2), w: h, h };
+  return { x: 0, w, h };
+}
+function drawGuide(b) {
+  ctx.save();
+  ctx.setLineDash([12, 10]); ctx.lineWidth = Math.max(2, b.w / 260);
+  ctx.strokeStyle = colors.accent; ctx.globalAlpha = 0.6;
+  ctx.strokeRect(b.x + 1, 1, b.w - 2, b.h - 2);
+  ctx.restore();
+}
+
 function loop() {
   if (!running) return;
   rafId = requestAnimationFrame(loop);
@@ -379,9 +482,18 @@ function loop() {
   lastVideoTime = video.currentTime;
 
   const t0 = performance.now();
-  const w = video.videoWidth, h = video.videoHeight;
-  if (!w || !h) return;
-  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+  const vw = video.videoWidth, vh = video.videoHeight;
+  if (!vw || !vh) return;
+
+  // Work at a capped size: 720p has plenty of detail, anything bigger only slows the phone down.
+  const k = Math.min(1, MAX_SIDE / Math.max(vw, vh));
+  const w = Math.round(vw * k), h = Math.round(vh * k);
+  const box = detectionBox(w, h);
+  if (canvas.width !== w || canvas.height !== h) {
+    canvas.width = w; canvas.height = h; stageEl.style.aspectRatio = `${w} / ${h}`;
+    recognizer.reset(); smoothHands = [];
+    setStatus(box.x > 0 ? "Wide camera: keep your hands inside the dashed box." : "Hold each sign steady for a moment.");
+  }
 
   // Mirror the frame first (app.py does cv2.flip before detecting), so
   // MediaPipe's Left/Right labels match what the model was trained on.
@@ -390,13 +502,24 @@ function loop() {
   ctx.drawImage(video, -w, 0, w, h);
   ctx.restore();
 
+  // The hand finder shrinks its input to a small square, so a wide frame makes the hand tiny.
+  // On wide frames it therefore looks at a centred square (the same view a tall phone gets).
+  let src = canvas;
+  if (box.x > 0) {
+    if (detCanvas.width !== box.w || detCanvas.height !== box.h) { detCanvas.width = box.w; detCanvas.height = box.h; }
+    detCtx.drawImage(canvas, box.x, 0, box.w, box.h, 0, 0, box.w, box.h);
+    src = detCanvas;
+  }
+
   let result;
-  try { result = landmarker.detectForVideo(canvas, t0); }
+  try { result = landmarker.detectForVideo(src, t0); }
   catch (e) { console.error(e); return; }
 
   // pixel units, so the shape is the same on tall phone video and wide webcams
-  const found = (result.landmarks || []).map(pts => pts.map(p => [p.x * w, p.y * h, p.z * w]));
-  (result.landmarks || []).forEach(pts => drawHand(pts, w, h));
+  const lm = result.landmarks || [];
+  const found = lm.map(pts => pts.map(p => [p.x * box.w, p.y * box.h, p.z * box.w]));
+  drawHands(lm.map(pts => pts.map(p => [box.x + p.x * box.w, p.y * box.h])), w);
+  if (box.x > 0 && !found.length) drawGuide(box);
 
   capture(found, t0);
   render(recognizer.step(found), found.length);
@@ -406,36 +529,103 @@ function loop() {
   fpsChip.textContent = Math.round(fpsHistory.reduce((a, b) => a + b, 0) / fpsHistory.length) + " FPS";
 }
 
-function drawHand(pts, w, h) {
-  ctx.lineWidth = Math.max(2, w / 320);
-  ctx.strokeStyle = "rgba(77,163,255,.85)";
+// The drawn skeleton is eased towards each new reading so it glides instead of jittering.
+// (The classifier still uses the raw, unsmoothed landmarks.)
+let smoothHands = [], skelOk = false;
+let colors = { good: "#78cdd0", skel: "#6cb7b9", accent: "#cab356" };
+(function readColors() {   // resolve the palette (including color-mix) into plain rgb for the canvas
+  const cs = getComputedStyle(document.documentElement);
+  const probe = document.createElement("i"); document.body.appendChild(probe);
+  const rgb = k => { probe.style.color = cs.getPropertyValue(k).trim(); return getComputedStyle(probe).color; };
+  colors = { good: rgb("--good"), skel: rgb("--skel"), accent: rgb("--accent") };
+  probe.remove();
+})();
+function drawHands(list, w) {
+  const cur = list.map(pts => pts.map(p => p.slice()));   // already in canvas pixels
+  cur.sort((a, b) => a[0][0] - b[0][0]);
+  if (smoothHands.length !== cur.length) smoothHands = cur.map(H => H.map(p => p.slice()));
+  else cur.forEach((H, k) => H.forEach((p, i) => {
+    const s = smoothHands[k][i];
+    s[0] += (p[0] - s[0]) * 0.55; s[1] += (p[1] - s[1]) * 0.55;
+  }));
+  smoothHands.forEach(H => drawHand(H, w));
+}
+
+function drawHand(H, w) {
+  const line = skelOk ? colors.good : colors.skel;
+  ctx.lineCap = "round"; ctx.lineJoin = "round";
+  ctx.lineWidth = Math.max(2.5, w / 230);
+  ctx.strokeStyle = line; ctx.shadowColor = line; ctx.shadowBlur = 10;
   ctx.beginPath();
-  for (const [a, b] of CONNECTIONS) {
-    ctx.moveTo(pts[a].x * w, pts[a].y * h);
-    ctx.lineTo(pts[b].x * w, pts[b].y * h);
-  }
+  for (const [a, b] of CONNECTIONS) { ctx.moveTo(H[a][0], H[a][1]); ctx.lineTo(H[b][0], H[b][1]); }
   ctx.stroke();
+  ctx.shadowBlur = 0;
   const tips = new Set([4, 8, 12, 16, 20]);
-  pts.forEach((p, i) => {
-    ctx.fillStyle = tips.has(i) ? "#34d27b" : "#ffffff";
+  H.forEach((p, i) => {
+    ctx.fillStyle = tips.has(i) ? colors.accent : "#ffffff";
     ctx.beginPath();
-    ctx.arc(p.x * w, p.y * h, Math.max(3, w / 130), 0, Math.PI * 2);
+    ctx.arc(p[0], p[1], tips.has(i) ? Math.max(4, w / 105) : Math.max(2.5, w / 160), 0, Math.PI * 2);
     ctx.fill();
   });
 }
 
+let shownLetter = null;
 function render(out, n) {
+  autoAdd(out, performance.now());
   const ok = out.state === "letter";
   letterEl.textContent = ok ? out.letter : (out.state === "nohand" ? "–" : "?");
-  letterEl.className = "letter" + (ok ? " ok" : "");
+  letterEl.classList.toggle("ok", ok);
+  if (ok && out.letter !== shownLetter) { letterEl.classList.remove("pop"); void letterEl.offsetWidth; letterEl.classList.add("pop"); }
+  shownLetter = ok ? out.letter : null; skelOk = ok;
+  stageEl.dataset.state = ok ? "letter" : out.state;
   labelEl.textContent = { letter: "Prediction", nohand: "No hand detected", moving: "Hold still…", unsure: "Not a clear sign" }[out.state];
   fillEl.style.width = Math.round(out.conf * 100) + "%";
-  fillEl.className = "fill" + (ok ? " ok" : "");
-  confEl.textContent = ok ? Math.round(out.conf * 100) + "%" : "";
+  fillEl.classList.toggle("ok", ok);
+  confEl.textContent = ok ? Math.round(out.conf * 100) + "% sure" : "";
   top3El.textContent = out.state === "unsure" ? "Closest: " + out.top3.map(([l]) => l).join(" · ") : "";
   handsChip.textContent = n ? `Hands: ${n}` : "No hand";
   handsChip.classList.toggle("on", n > 0);
 }
+
+// ── Words and speech ─────────────────────────────────────────
+const HOLD_MS = 1000, EMPTY_MSG = "Hold a sign for one second to add it here.";
+const wordsEl = $("words"), holdFill = $("holdFill"), autoEl = $("autoAdd"), speakBtn = $("speakBtn");
+let sentence = "", heldLetter = null, heldSince = 0, lockedLetter = null, lastLetterAt = 0;
+function setSentence(s) {
+  sentence = s;
+  wordsEl.textContent = s || EMPTY_MSG;
+  wordsEl.classList.toggle("empty", !s);
+}
+function autoAdd(out, now) {
+  const letter = out.state === "letter" ? out.letter : null;
+  if (!autoEl.checked || !letter) {
+    heldLetter = null; holdFill.style.width = "0%";
+    if (now - lastLetterAt > 600) lockedLetter = null;   // sign was dropped: the same letter can be added again
+    return;
+  }
+  lastLetterAt = now;
+  if (letter === lockedLetter) { holdFill.style.width = "100%"; return; }   // already added; lower the hand or change sign
+  if (letter !== heldLetter) { heldLetter = letter; heldSince = now; }
+  const progress = Math.min(1, (now - heldSince) / HOLD_MS);
+  holdFill.style.width = Math.round(progress * 100) + "%";
+  if (progress >= 1) {
+    setSentence(sentence + letter); lockedLetter = letter;
+    wordsEl.classList.remove("bump"); void wordsEl.offsetWidth; wordsEl.classList.add("bump");
+    try { navigator.vibrate && navigator.vibrate(18); } catch {}
+  }
+}
+function speak() {
+  const text = sentence.trim().split(/\s+/).map(w => (w.length > 1 ? w.toLowerCase() : w)).join(" ");
+  if (!text) return;
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = "en-IN"; u.rate = 0.9;
+  speechSynthesis.cancel(); speechSynthesis.speak(u);
+}
+if (!("speechSynthesis" in window)) { speakBtn.disabled = true; speakBtn.textContent = "Speech not supported on this browser"; }
+speakBtn.addEventListener("click", speak);
+$("spaceBtn").addEventListener("click", () => { if (sentence && !sentence.endsWith(" ")) setSentence(sentence + " "); });
+$("delBtn").addEventListener("click", () => setSentence(sentence.slice(0, -1)));
+$("clrBtn").addEventListener("click", () => { setSentence(""); });
 
 // ── Teach my hands ───────────────────────────────────────────
 const STORE = "isl-my-samples-v2", PER_RECORD = 20;
@@ -523,8 +713,8 @@ function stop() {
   flipBtn.disabled = true;
   recBtn.disabled = true;
   recording = null;
-  letterEl.textContent = "–"; letterEl.className = "letter";
-  labelEl.textContent = "Camera stopped"; fillEl.style.width = "0%"; confEl.textContent = "0%"; top3El.textContent = "";
+  letterEl.textContent = "–"; letterEl.className = "letter"; shownLetter = null; skelOk = false; stageEl.dataset.state = "nohand";
+  labelEl.textContent = "Camera stopped"; fillEl.style.width = "0%"; confEl.textContent = ""; top3El.textContent = "";
   setStatus("Ready. Tap “Start camera”.");
 }
 
